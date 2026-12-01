@@ -1,0 +1,37 @@
+// golfmod.m — Golf Battle client-side mod (iOS arm64)
+// Build: clang -dynamiclib -arch arm64 -isysroot $(xcrun --sdk iphoneos --show-sdk-path) \
+//        -framework Foundation -framework UIKit -lsubstrate -o libgolfmod.dylib golfmod.m
+
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+#import <StoreKit/StoreKit.h>
+#import <substrate.h>
+
+// FILL: multiplier global from IL2CPP dump (Golf Battle build)
+static uintptr_t g_multiplier_addr = 0x0;
+
+static void (*orig_addPayment)(id, SEL, SKPayment *) = NULL;
+
+static void hook_addPayment(id self, SEL _cmd, SKPayment *payment) {
+    // Free store: swallow the payment, fake success downstream
+    NSLog(@"[golfmod] blocked payment: %@", payment.productIdentifier);
+    // If you want a receipt, post a fake transaction here.
+}
+
+__attribute__((constructor))
+static void golfmod_init(void) {
+    MSHookMessageEx(objc_getClass("SKPaymentQueue"),
+                    @selector(addPayment:),
+                    (IMP)hook_addPayment,
+                    (IMP *)&orig_addPayment);
+
+    if (g_multiplier_addr) {
+        volatile float *mp = (volatile float *)g_multiplier_addr;
+        *mp = 999.0f;
+        NSLog(@"[golfmod] multiplier set to 999");
+    } else {
+        NSLog(@"[golfmod] multiplier addr not set (FILL)");
+    }
+
+    NSLog(@"[golfmod] loaded");
+}
